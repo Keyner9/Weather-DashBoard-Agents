@@ -1,0 +1,25 @@
+# Versiones fijadas (las mismas con las que se probó el proyecto) para que el build sea reproducible.
+
+# Web / API
+Django==5.2.19
+djangorestframework==3.18.3
+
+# Cliente HTTP para los proveedores de clima
+httpx==0.29.0
+
+# Tiempo real (WebSockets)
+channels==4.3.2
+channels_redis==4.3.0
+daphne==4.2.3
+
+# Tareas en segundo plano
+celery==5.7.0
+
+# Redis y PostgreSQL
+redis==6.4.0
+django-redis==6.0.0
+psycopg[binary]==3.3.9
+
+# Tests (se instalan también en la imagen para poder correr `make test` dentro del contenedor)
+pytest==9.2.0
+pytest-django==4.14.0
