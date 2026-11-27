@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "channels",
     "apps.weather",
+    "apps.agent",
 ]
 
 MIDDLEWARE = [
@@ -107,6 +108,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": env("THROTTLE_ANON", "120/min"),
         "refresh": env("THROTTLE_REFRESH", "10/min"),
+        "agent": env("THROTTLE_AGENT", "20/min"),
     },
     "EXCEPTION_HANDLER": "apps.weather.api.errors.exception_handler",
     # Detrás de nginx: la IP del cliente es el último valor de X-Forwarded-For.
@@ -119,6 +121,18 @@ OPENWEATHER_API_KEY = env("OPENWEATHER_API_KEY", "")
 WEATHER_CACHE_TTL = env_int("WEATHER_CACHE_TTL", 600)  # segundos
 DASHBOARD_CACHE_TTL = env_int("DASHBOARD_CACHE_TTL", 60)  # segundos
 REFRESH_INTERVAL_MINUTES = env_int("REFRESH_INTERVAL_MINUTES", 10)
+
+# --- Agente (Parte B) ---
+# LiteLLM elige el proveedor por el prefijo del modelo: groq/..., gemini/..., openai/..., anthropic/..., ollama/...
+# La clave del proveedor va en su variable estándar (GROQ_API_KEY, GEMINI_API_KEY...) y solo la lee el backend.
+LLM_MODEL = env("LLM_MODEL", "groq/openai/gpt-oss-120b")
+LLM_API_BASE = env("LLM_API_BASE", "")  # solo para modelos locales (Ollama) o proxies
+LLM_TIMEOUT = env_int("LLM_TIMEOUT", 30)  # segundos por llamada al modelo
+LLM_TEMPERATURE = float(env("LLM_TEMPERATURE", "0.6"))  # los modelos de razonamiento se degradan cerca de 0
+LLM_MAX_TOKENS = env_int("LLM_MAX_TOKENS", 1500)  # tope de tokens de salida por llamada
+LLM_REASONING_EFFORT = env("LLM_REASONING_EFFORT", "low")  # low|medium|high; vacío = no se envía
+LLM_MAX_STEPS = env_int("LLM_MAX_STEPS", 4)  # vueltas modelo -> herramientas por pregunta
+AGENT_HISTORY_MESSAGES = 10  # mensajes previos que se envían como contexto
 
 # --- Celery ---
 CELERY_BROKER_URL = f"{REDIS_URL}/0"
@@ -145,5 +159,7 @@ LOGGING = {
         # La API key de OpenWeather viaja en la URL: estos loggers la imprimirían.
         "httpx": {"level": "WARNING"},
         "httpcore": {"level": "WARNING"},
+        # LiteLLM registra a nivel INFO cada llamada; solo interesan los avisos.
+        "LiteLLM": {"level": "WARNING"},
     },
 }

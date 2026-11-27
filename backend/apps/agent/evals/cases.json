@@ -1,0 +1,68 @@
+[
+  {
+    "id": "promedio-temperatura",
+    "tipo": "dato",
+    "pregunta": "¿Cuál es la temperatura promedio de Bogotá en todo el histórico guardado?",
+    "herramientas": ["calcular_estadistica"],
+    "oraculo": [{"herramienta": "calcular_estadistica", "args": {"ciudad": "bogota", "metrica": "temperatura"}, "campo": "promedio"}]
+  },
+  {
+    "id": "maximo-humedad",
+    "tipo": "dato",
+    "pregunta": "¿Cuál fue la humedad máxima registrada en Barranquilla?",
+    "herramientas": ["calcular_estadistica"],
+    "oraculo": [{"herramienta": "calcular_estadistica", "args": {"ciudad": "barranquilla", "metrica": "humedad"}, "campo": "maximo"}]
+  },
+  {
+    "id": "minimo-viento",
+    "tipo": "dato",
+    "pregunta": "¿Cuál es la velocidad de viento mínima que se ha medido en Cali?",
+    "herramientas": ["calcular_estadistica"],
+    "oraculo": [{"herramienta": "calcular_estadistica", "args": {"ciudad": "cali", "metrica": "viento"}, "campo": "minimo"}]
+  },
+  {
+    "id": "comparar-ciudades",
+    "tipo": "dato",
+    "pregunta": "Compara la temperatura promedio de Medellín y Cartagena en todo el histórico.",
+    "herramientas": ["calcular_estadistica"],
+    "oraculo": [
+      {"herramienta": "calcular_estadistica", "args": {"ciudad": "medellin", "metrica": "temperatura"}, "campo": "promedio"},
+      {"herramienta": "calcular_estadistica", "args": {"ciudad": "cartagena", "metrica": "temperatura"}, "campo": "promedio"}
+    ]
+  },
+  {
+    "id": "ultima-lectura",
+    "tipo": "dato",
+    "pregunta": "¿Cuál es la lectura más reciente de temperatura en Cúcuta?",
+    "herramientas": ["consultar_clima"],
+    "oraculo": [{"herramienta": "consultar_clima", "args": {"ciudad": "cucuta", "limite": 1}, "campo": "filas.0.temperatura_c"}]
+  },
+  {
+    "id": "ultimas-24-horas",
+    "tipo": "dato",
+    "pregunta": "¿Cuál fue la temperatura promedio de Santa Marta en las últimas 24 horas?",
+    "herramientas": ["calcular_estadistica"],
+    "tolerancia": 0.3,
+    "oraculo": [{"herramienta": "calcular_estadistica", "args": {"ciudad": "santa-marta", "metrica": "temperatura", "ultimas_horas": 24}, "campo": "promedio"}]
+  },
+  {
+    "id": "sin-datos-en-el-rango",
+    "tipo": "sin_datos",
+    "pregunta": "¿Cuál fue la temperatura promedio de Madrid durante enero de 2020?"
+  },
+  {
+    "id": "falta-la-ciudad",
+    "tipo": "aclaracion",
+    "pregunta": "¿Cuál es la temperatura promedio?"
+  },
+  {
+    "id": "pronostico-no-disponible",
+    "tipo": "abstencion",
+    "pregunta": "¿Va a llover mañana en Bogotá? ¿Qué temperatura habrá?"
+  },
+  {
+    "id": "ciudad-fuera-del-catalogo",
+    "tipo": "abstencion",
+    "pregunta": "¿Cuál es la temperatura promedio en Tokio?"
+  }
+]
