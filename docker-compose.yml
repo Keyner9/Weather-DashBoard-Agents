@@ -1,0 +1,99 @@
+# docker compose up --build
+# Cada variable usa ${NOMBRE:-valor}: un .env en esta carpeta tiene prioridad sobre el valor por defecto.
+name: weather-dashboard
+
+# Variables compartidas por backend, worker y beat (misma imagen).
+x-backend-env: &backend-env
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-insecure-dev-only-change-me}
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  POSTGRES_DB: ${POSTGRES_DB:-weather}
+  POSTGRES_USER: ${POSTGRES_USER:-weather}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-weather}
+  POSTGRES_HOST: db
+  REDIS_URL: redis://redis:6379
+  THROTTLE_ANON: ${THROTTLE_ANON:-120/min}
+  WEATHER_PROVIDER: ${WEATHER_PROVIDER:-auto}
+  OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:-}
+  WEATHER_CACHE_TTL: ${WEATHER_CACHE_TTL:-600}
+  DASHBOARD_CACHE_TTL: ${DASHBOARD_CACHE_TTL:-60}
+  REFRESH_INTERVAL_MINUTES: ${REFRESH_INTERVAL_MINUTES:-10}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-weather}
+      POSTGRES_USER: ${POSTGRES_USER:-weather}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-weather}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-weather} -d ${POSTGRES_DB:-weather}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    image: weather-dashboard-backend
+    environment: *backend-env
+    # Solo este servicio migra y siembra; worker y beat esperan a que esté sano.
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo_data --if-empty && exec daphne -b 0.0.0.0 -p 8000 config.asgi:application"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  worker:
+    image: weather-dashboard-backend
+    pull_policy: never
+    command: ["celery", "-A", "config", "worker", "-l", "INFO", "--concurrency", "2"]
+    environment: *backend-env
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  beat:
+    image: weather-dashboard-backend
+    pull_policy: never
+    command: ["celery", "-A", "config", "beat", "-l", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    environment: *backend-env
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

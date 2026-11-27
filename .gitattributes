@@ -1,2 +1,8 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Archivos que corren dentro de contenedores Linux: siempre LF
+*.sh text eol=lf
+Dockerfile text eol=lf
+nginx.conf text eol=lf
+*.py text eol=lf
