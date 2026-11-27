@@ -4,7 +4,7 @@ import { api, ApiError, csvUrl } from "./client";
 afterEach(() => vi.unstubAllGlobals());
 
 const respond = (status: number, body: unknown) =>
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })));
+  vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status })));
 
 describe("api", () => {
   it("convierte el error uniforme en ApiError", async () => {
@@ -36,5 +36,21 @@ describe("csvUrl", () => {
   it("con y sin ciudad", () => {
     expect(csvUrl()).toBe("/api/weather/export.csv");
     expect(csvUrl("bogota")).toBe("/api/weather/export.csv?city=bogota");
+  });
+});
+
+describe("chat", () => {
+  it("envía conversation_id solo si existe", async () => {
+    respond(200, { conversation_id: "abc", messages: [] });
+    await api.chat("hola", null);
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toEqual({ message: "hola" });
+    await api.chat("otra", "abc");
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[1][1]?.body as string)).toEqual({ message: "otra", conversation_id: "abc" });
+  });
+
+  it("pide el historial por id", async () => {
+    respond(200, { conversation_id: "abc", messages: [] });
+    await api.conversation("abc");
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/agent/conversations/abc/");
   });
 });

@@ -63,3 +63,32 @@ export type SocketMessage =
   | { type: "connection.ready" }
   | { type: "pong" }
   | { type: "weather.created"; data: Reading };
+
+export interface ToolCallInfo {
+  name: string;
+  arguments: Record<string, unknown>;
+  ok: boolean;
+  output: Record<string, unknown>;
+  duration_ms: number;
+}
+
+export interface RunInfo {
+  status: "running" | "completed" | "failed";
+  error_code: string;
+  model: string;
+  ungrounded_figures: number[];
+  tool_calls: ToolCallInfo[];
+}
+
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+  run?: RunInfo;
+}
+
+export interface ChatResponse {
+  conversation_id: string;
+  messages: ChatMessage[];
+}

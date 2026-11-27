@@ -1,4 +1,4 @@
-import type { CitiesResponse, DashboardData, Page, Reading } from "./types";
+import type { ChatResponse, CitiesResponse, DashboardData, Page, Reading } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -39,6 +39,15 @@ export const api = {
     if (city) params.set("city", city);
     return request<Page<Reading>>(`/api/weather/?${params}`, { signal });
   },
+
+  chat: (message: string, conversationId: string | null) =>
+    request<ChatResponse>("/api/agent/chat/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, ...(conversationId ? { conversation_id: conversationId } : {}) }),
+    }),
+
+  conversation: (id: string, signal?: AbortSignal) => request<ChatResponse>(`/api/agent/conversations/${id}/`, { signal }),
 
   refresh: (city: string) =>
     request<Reading>("/api/weather/refresh/", {

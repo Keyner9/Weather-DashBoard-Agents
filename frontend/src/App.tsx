@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api/client";
 import type { Metric } from "./api/types";
+import { ChatDrawer } from "./components/ChatDrawer";
+import { useChat } from "./hooks/useChat";
 import { ChartCard } from "./components/ChartCard";
 import { CityTile } from "./components/CityTile";
 import { ComparisonCharts, ComparisonTable } from "./components/ComparisonCharts";
@@ -34,6 +36,8 @@ function Dashboard({ mode, onMode }: { mode: ThemeMode; onMode: (mode: ThemeMode
   const [hours, setHours] = useState(24);
   const [metric, setMetric] = useState<Metric>("temperature");
   const [refreshing, setRefreshing] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const chat = useChat(chatOpen);
 
   const selected = useMemo(() => selection ?? cities.data?.default ?? [], [selection, cities.data]);
   const slots = useCityColors(selected);
@@ -121,6 +125,8 @@ function Dashboard({ mode, onMode }: { mode: ThemeMode; onMode: (mode: ThemeMode
         mode={mode}
         onMode={onMode}
         onRefresh={() => void refresh()}
+        onOpenChat={() => setChatOpen(true)}
+        hasChat={chat.hasConversation}
         refreshing={refreshing}
         canRefresh={selected.length > 0}
       />
@@ -128,6 +134,7 @@ function Dashboard({ mode, onMode }: { mode: ThemeMode; onMode: (mode: ThemeMode
         <FilterBar cities={cities.data.results} selected={selected} onSelected={setSelection} hours={hours} onHours={setHours} />
       )}
       {body}
+      <ChatDrawer open={chatOpen} onClose={() => setChatOpen(false)} chat={chat} />
       {cities.data && <HistoryTable cities={cities.data.results} />}
     </main>
   );

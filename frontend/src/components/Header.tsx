@@ -1,4 +1,4 @@
-import { DownloadOutlined, MoonOutlined, ReloadOutlined, SunOutlined } from "@ant-design/icons";
+import { DownloadOutlined, MessageOutlined, MoonOutlined, ReloadOutlined, SunOutlined } from "@ant-design/icons";
 import { Badge, Button, Tooltip } from "antd";
 import type { SocketStatus } from "../hooks/useWeatherSocket";
 import type { ThemeMode } from "../hooks/useThemeMode";
@@ -15,11 +15,13 @@ interface Props {
   mode: ThemeMode;
   onMode: (mode: ThemeMode) => void;
   onRefresh: () => void;
+  onOpenChat: () => void;
+  hasChat: boolean;
   refreshing: boolean;
   canRefresh: boolean;
 }
 
-export function Header({ socket, mode, onMode, onRefresh, refreshing, canRefresh }: Props) {
+export function Header({ socket, mode, onMode, onRefresh, onOpenChat, hasChat, refreshing, canRefresh }: Props) {
   const state = STATUS[socket];
   return (
     <header className="page-header">
@@ -34,6 +36,11 @@ export function Header({ socket, mode, onMode, onRefresh, refreshing, canRefresh
         <Button icon={<ReloadOutlined />} onClick={onRefresh} loading={refreshing} disabled={!canRefresh}>
           Actualizar
         </Button>
+        <Badge dot={hasChat} offset={[-4, 4]} title="Hay una conversación guardada">
+          <Button type="primary" icon={<MessageOutlined />} onClick={onOpenChat}>
+            Asistente
+          </Button>
+        </Badge>
         <Button icon={<DownloadOutlined />} href={csvUrl()} download>
           CSV
         </Button>
