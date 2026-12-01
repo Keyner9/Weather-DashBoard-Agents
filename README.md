@@ -209,6 +209,4 @@ El backend se prueba contra PostgreSQL real; el cache y el channel layer se reem
 
 Usé Claude (Anthropic) como asistente de programación, en conversación y con acceso al repositorio. Las decisiones de alcance y de arquitectura las fui fijando yo. El asistente escribió el código y los tests, y yo los ejecuté y revisé. Cada parte se verificó con la suite de tests y con la aplicación levantada en Docker. La Parte B se probó además con un modelo real (Groq) mediante el set de evaluación.
 
-## Tiempo invertido
 
-[completar: horas reales por parte]
