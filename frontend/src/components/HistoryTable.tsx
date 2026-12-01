@@ -35,6 +35,7 @@ export function HistoryTable({ cities }: Props) {
 
   return (
     <Card
+      className="reveal"
       title="Historial de lecturas"
       extra={
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>

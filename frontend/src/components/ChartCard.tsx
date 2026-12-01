@@ -15,7 +15,7 @@ export function ChartCard({ title, extra, chart, table, className }: Props) {
   return (
     <Card
       title={title}
-      className={className}
+      className={className ? `reveal ${className}` : "reveal"}
       extra={
         <Space wrap>
           {extra}

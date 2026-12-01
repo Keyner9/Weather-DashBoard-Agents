@@ -8,6 +8,7 @@
   --axis: #c2c2c2;
   --border: rgba(11, 11, 11, 0.1);
   --good-text: #006c10;
+  --lift-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
@@ -28,6 +29,7 @@
   --axis: #474747;
   --border: rgba(255, 255, 255, 0.1);
   --good-text: #53c556;
+  --lift-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -396,4 +398,62 @@ body {
 
 .chat-input textarea {
   flex: 1;
+}
+
+/* --- Movimiento --- */
+/* Todo lo animado se apaga si la persona pidió reducir el movimiento. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes value-update {
+  from {
+    color: var(--flash, var(--text));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tiles > .ant-card,
+  .reveal {
+    animation: rise-in 0.45s ease-out backwards;
+  }
+
+  .tiles > .ant-card:nth-child(2) {
+    animation-delay: 70ms;
+  }
+
+  .tiles > .ant-card:nth-child(3) {
+    animation-delay: 140ms;
+  }
+
+  .tiles > .ant-card:nth-child(4) {
+    animation-delay: 210ms;
+  }
+
+  .tiles > .ant-card:nth-child(5) {
+    animation-delay: 280ms;
+  }
+
+  .reveal {
+    animation-delay: 220ms;
+  }
+
+  .tiles > .ant-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+
+  .tile-value.updated {
+    animation: value-update 1.6s ease-out;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tiles > .ant-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--lift-shadow);
+    border-color: var(--axis);
+  }
 }

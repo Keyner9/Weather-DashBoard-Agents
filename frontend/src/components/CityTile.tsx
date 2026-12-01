@@ -1,6 +1,8 @@
 import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { Card, Empty, Tag } from "antd";
+import type { CSSProperties } from "react";
 import type { CityBlock } from "../api/types";
+import { useChanged } from "../hooks/useChanged";
 import { seriesColor } from "../lib/colors";
 import { formatDecimal, formatInteger, formatRelative, SOURCE_LABEL } from "../lib/format";
 import { Sparkline } from "./Sparkline";
@@ -17,6 +19,8 @@ const windowLabel = (hours: number): string => (hours < 48 ? `${hours} h` : `${h
 export function CityTile({ block, slot, hours, now }: Props) {
   const color = seriesColor(slot);
   const { latest, stats } = block;
+  // Cuando llega una lectura nueva por WebSocket, la cifra se resalta un momento.
+  const updates = useChanged(latest?.timestamp);
   return (
     <Card size="small">
       <div className="tile-city">
@@ -27,7 +31,7 @@ export function CityTile({ block, slot, hours, now }: Props) {
 
       {latest ? (
         <>
-          <div className="tile-value">
+          <div key={updates} className={updates > 0 ? "tile-value updated" : "tile-value"} style={{ "--flash": color } as CSSProperties}>
             {formatDecimal(latest.temperature)}
             <small>°C</small>
           </div>
