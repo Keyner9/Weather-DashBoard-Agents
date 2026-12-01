@@ -12,7 +12,7 @@ Necesitas Docker con Compose v2.
 docker compose up --build
 ```
 
-La aplicación queda en http://localhost:8080. El dashboard funciona sin `.env` y sin claves: usa Open-Meteo, que no pide cuenta. Al primer arranque con la base vacía se cargan 72 horas de lecturas de demostración.
+La aplicación queda en http://localhost:8080. El dashboard funciona sin `.env` y sin claves: usa Open-Meteo, que no pide cuenta. Al primer arranque con la base vacía se cargan las últimas 72 horas reales de cada ciudad (una lectura por hora, desde Open-Meteo) y se lanza un refresco. Si no hay red, esas ciudades quedan con datos de demostración (`source=seed`) para que el dashboard no salga vacío. Para repetir la carga y reemplazar los datos de demostración: `docker compose exec backend python manage.py backfill_history --replace-seed --refresh`.
 
 El chat necesita la clave de un proveedor de modelos. Copia `.env.example` a `.env`, pon `LLM_MODEL` y la clave que corresponda (ver [Cambiar de modelo](#cambiar-de-modelo)) y reinicia el backend:
 
@@ -31,7 +31,7 @@ Comandos útiles (`make help`): `make up`, `make down`, `make logs`, `make test`
 | --- | --- |
 | `db` | PostgreSQL 16 |
 | `redis` | Cache, channel layer de WebSockets y broker de Celery (bases 0, 1 y 2) |
-| `backend` | Django, DRF y Channels sobre Daphne. Migra y siembra datos al iniciar |
+| `backend` | Django, DRF y Channels sobre Daphne. Migra y carga el historial al iniciar |
 | `worker` | Worker de Celery |
 | `beat` | Planificador: pide una lectura por ciudad cada 10 minutos |
 | `frontend` | nginx. Sirve la SPA y reenvía `/api` y `/ws` al backend |
@@ -40,20 +40,7 @@ nginx es la entrada principal (puerto 8080). Front y API comparten origen, así 
 
 ## Arquitectura
 
-```mermaid
-flowchart LR
-    UI[React + Vite] -->|REST| API[DRF]
-    UI <-->|WebSocket| WS[Channels]
-    API --> SVC[services]
-    SVC --> R[(Redis cache)]
-    SVC --> PG[(PostgreSQL)]
-    SVC --> EXT[Open-Meteo / OpenWeather]
-    BEAT[Celery beat] --> W[Celery worker] --> SVC
-    SVC -->|weather.created| WS
-    UI -->|chat| AG[agente]
-    AG --> LL[LiteLLM] --> LLM[Groq / Gemini / otro]
-    AG --> T[tools] --> PG
-```
+![Arquitectura: navegador, API REST y WebSocket, services, Redis, PostgreSQL, proveedores de clima, Celery y agente con LiteLLM](docs/architecture.svg)
 
 El backend está en capas. Los proveedores hablan con las APIs externas, `services.py` decide qué hacer (cache, candado, persistencia, evento) y las vistas, las tareas de Celery y el consumer de WebSocket son delgados: solo llaman a los servicios.
 
@@ -112,6 +99,7 @@ Todas son opcionales. Los valores por defecto están en `.env.example` y en `bac
 | `LLM_API_BASE` | vacío | Solo para modelos locales o proxies |
 | `LLM_TIMEOUT` | `30` | Segundos por llamada al modelo |
 | `LLM_REASONING_EFFORT` | `low` | Esfuerzo de razonamiento. Vacío no lo envía |
+| `LLM_TEMPERATURE` | `0.6` | Temperatura. Gemini 3.x no la recibe |
 | `LLM_MAX_TOKENS` | `1500` | Tope de tokens de salida |
 | `LLM_MAX_STEPS` | `4` | Vueltas modelo-herramientas por pregunta |
 | `THROTTLE_AGENT` | `20/min` | Límite del chat por IP |
@@ -145,7 +133,8 @@ Cada salida incluye `evidencia` (ciudad, filtros, conteo e ids usados) y `sin_da
 
 - El prompt obliga a sacar toda cifra de una herramienta y a abstenerse cuando no hay datos, falta un parámetro o la pregunta no se puede responder (pronósticos, otras ciudades u otras métricas).
 - Después, una revisión compara las cifras con unidad de la respuesta (°C, %, m/s, grados) contra los números que devolvieron las herramientas. Si alguna no aparece, la corrida queda marcada y la interfaz muestra una advertencia.
-- Los fallos del modelo se traducen a códigos fijos (`llm_auth`, `llm_rate_limited`, `llm_timeout`, `llm_model_not_found`, `llm_unreachable`, `llm_error`, `llm_not_configured`) con un mensaje seguro. El texto del proveedor no llega al usuario, y los logs ocultan cualquier clave cargada en el entorno.
+- Los fallos del modelo se traducen a códigos fijos (`llm_auth`, `llm_rate_limited`, `llm_timeout`, `llm_model_not_found`, `llm_unreachable`, `llm_error`, `llm_bad_response`, `llm_not_configured`) con un mensaje seguro. El texto del proveedor no llega al usuario, y los logs ocultan cualquier clave cargada en el entorno.
+- Si la respuesta llega rota (cadenas de puntos suspensivos o caracteres invisibles, una falla conocida de los modelos de razonamiento), el backend la descarta y pide otra una vez. Si vuelve a llegar rota, la corrida falla con un mensaje claro.
 - Ante un límite de uso o un fallo de red, el backend hace hasta 3 intentos y espera lo que pida el proveedor, con un tope de 20 s.
 
 ### Persistencia
@@ -207,7 +196,7 @@ El backend se prueba contra PostgreSQL real; el cache y el channel layer se reem
 
 ## Limitaciones
 
-- Los datos de demostración son sintéticos (`source=seed`). Las lecturas reales llegan con el primer refresco y con cada ciclo de Celery.
+- El historial inicial sale del modelo de Open-Meteo (`past_days`, una lectura por hora), no de estaciones, y cubre solo las últimas 72 horas. Después se suma una lectura real cada 10 minutos por Celery. Los datos de demostración (`source=seed`) existen solo como respaldo cuando no hay red al arrancar; las tarjetas los marcan como "Demostración".
 - Sin autenticación, quien conozca el id de una conversación puede leerla. El id es un UUID, pero eso no es un control de acceso.
 - El agente solo conoce lo que está guardado: no da pronósticos ni consulta el clima en vivo.
 - No hay streaming: la respuesta aparece completa cuando el modelo termina.
