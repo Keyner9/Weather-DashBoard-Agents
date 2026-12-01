@@ -105,3 +105,56 @@ def test_configuracion_invalida_falla_con_mensaje_claro(settings):
     settings.WEATHER_PROVIDER = "otro"
     with pytest.raises(ImproperlyConfigured):
         get_providers()
+
+
+def _history_payload(stamps):
+    return {
+        "hourly": {
+            "time": stamps,
+            "temperature_2m": [14.0 + i for i, _ in enumerate(stamps)],
+            "relative_humidity_2m": [80 - i for i, _ in enumerate(stamps)],
+            "wind_speed_10m": [2.0 for _ in stamps],
+        }
+    }
+
+
+def test_open_meteo_historial_filtra_el_rango_y_descarta_el_futuro():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 11, 28, 12, 30, tzinfo=timezone.utc)
+    stamps = ["2026-11-28T09:00", "2026-11-28T10:00", "2026-11-28T11:00", "2026-11-28T12:00", "2026-11-28T13:00"]
+    seen = {}
+
+    def handler(request):
+        seen["params"] = dict(request.url.params)
+        return httpx.Response(200, json=_history_payload(stamps))
+
+    rows = OpenMeteoProvider(transport(handler)).fetch_history(BOGOTA, 3, now)
+
+    # 3 h hacia atrás desde las 12:30: entran 10:00, 11:00 y 12:00; las 09:00 y las 13:00 no.
+    assert [moment.hour for moment, _ in rows] == [10, 11, 12]
+    assert all(moment.tzinfo is not None for moment, _ in rows)
+    assert rows[0][1].source == "open-meteo"
+    assert seen["params"]["past_days"] == "1"
+    assert seen["params"]["wind_speed_unit"] == "ms"
+
+
+def test_open_meteo_historial_salta_las_horas_sin_valor():
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 11, 28, 12, 30, tzinfo=timezone.utc)
+    payload = _history_payload(["2026-11-28T11:00", "2026-11-28T12:00"])
+    payload["hourly"]["temperature_2m"][0] = None
+
+    rows = OpenMeteoProvider(transport(lambda r: httpx.Response(200, json=payload))).fetch_history(BOGOTA, 3, now)
+
+    assert [moment.hour for moment, _ in rows] == [12]
+
+
+def test_open_meteo_historial_no_filtra_la_url_en_los_errores():
+    provider = OpenMeteoProvider(transport(lambda r: httpx.Response(503)))
+
+    with pytest.raises(ProviderError) as info:
+        provider.fetch_history(BOGOTA, 24)
+
+    assert str(info.value) == "open-meteo respondió HTTP 503"  # sin la URL

@@ -24,6 +24,7 @@ x-backend-env: &backend-env
   LLM_API_BASE: ${LLM_API_BASE:-}
   LLM_TIMEOUT: ${LLM_TIMEOUT:-30}
   LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}
+  LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.6}
   LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1500}
   THROTTLE_AGENT: ${THROTTLE_AGENT:-20/min}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
@@ -61,8 +62,9 @@ services:
     build: ./backend
     image: weather-dashboard-backend
     environment: *backend-env
-    # Solo este servicio migra y siembra; worker y beat esperan a que esté sano.
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo_data --if-empty && exec daphne -b 0.0.0.0 -p 8000 config.asgi:application"]
+    # Solo este servicio migra y carga el historial; worker y beat esperan a que esté sano.
+    # Si no hay red, la carga deja datos de demostración y el arranque sigue igual.
+    command: ["sh", "-c", "python manage.py migrate --noinput && { python manage.py backfill_history --if-empty --fallback-seed --refresh || true; } && exec daphne -b 0.0.0.0 -p 8000 config.asgi:application"]
     ports:
       - "8000:8000"
     depends_on:
